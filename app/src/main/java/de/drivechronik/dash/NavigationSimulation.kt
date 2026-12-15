@@ -28,6 +28,9 @@ internal object NavigationSimulation {
     private var index = 0
     private var fraction = 0.0
 
+    private var smoothHeading: Double? = null
+    private var lastHeadingTimeNanos = 0L
+
 
     fun startDetour(value: OfflineRoute): Boolean {
         if (!active || gpsOutage ||
@@ -36,6 +39,8 @@ internal object NavigationSimulation {
         route = value
         index = 0
         fraction = 0.0
+        smoothHeading = null
+        lastHeadingTimeNanos = 0L
         paused = false
         generation++
         publish()
@@ -47,6 +52,8 @@ internal object NavigationSimulation {
         route = value
         index = 0
         fraction = 0.0
+        smoothHeading = null
+        lastHeadingTimeNanos = 0L
         speedKmh = 60
         paused = false
         gpsOutage = false
@@ -61,6 +68,8 @@ internal object NavigationSimulation {
         route = value
         index = 0
         fraction = 0.0
+        smoothHeading = null
+        lastHeadingTimeNanos = 0L
         gpsOutage = false
         paused = false
         generation++
@@ -184,6 +193,39 @@ internal object NavigationSimulation {
         return true
     }
 
+    private fun smoothVehicleHeading(
+        desired: Double,
+        nowNanos: Long
+    ): Float {
+        val previous = smoothHeading
+
+        if (previous == null || lastHeadingTimeNanos == 0L) {
+            smoothHeading = desired
+            lastHeadingTimeNanos = nowNanos
+            return desired.toFloat()
+        }
+
+        val dtMs = (
+            (nowNanos - lastHeadingTimeNanos) / 1_000_000.0
+        ).coerceIn(0.0, 100.0)
+
+        lastHeadingTimeNanos = nowNanos
+
+        val alpha = 1.0 - exp(-dtMs / 180.0)
+
+        val delta = (
+            (desired - previous + 540.0) % 360.0
+        ) - 180.0
+
+        val result = (
+            previous + delta * alpha + 360.0
+        ) % 360.0
+
+        smoothHeading = result
+
+        return result.toFloat()
+    }
+
     private fun publish() {
         val points = route?.points ?: return
         val a = points[index]
@@ -196,11 +238,13 @@ internal object NavigationSimulation {
                 b.lat - a.lat
             )) + 360.0
         ) % 360.0
+        val nowNanos = SystemClock.elapsedRealtimeNanos()
+
         fix = NavigationGpsFix(
             RoutePoint(lat, lon),
-            SystemClock.elapsedRealtimeNanos(),
+            nowNanos,
             "simulator",
-            heading.toFloat()
+            smoothVehicleHeading(heading, nowNanos)
         )
     }
 

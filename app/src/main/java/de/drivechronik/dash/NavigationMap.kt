@@ -1020,37 +1020,52 @@ internal fun NavigationMap(
 
     LaunchedEffect(mapView) {
         var nearTurn = false
-        var lastFrame = 0L
-        var lastCameraUpdate = 0L
-        var lastSimulationTick = 0L
+        var lastFrameNanos = 0L
+
+        // Karten-Padding nur bei Änderungen aktualisieren.
+        var lastPaddingLeft = -1
+        var lastPaddingRight = -1
+
+        // Letzten Fahrzeugstand für GeoJSON merken.
+        var lastVehicleSource: GeoJsonSource? = null
+        var lastRenderedLat: Double? = null
+        var lastRenderedLon: Double? = null
+        var lastRenderedBearing: Float? = null
+        var lastRenderedVisible = false
 
         while (true) {
-            val simulationNow =
-                android.os.SystemClock.elapsedRealtime()
+            // Gemeinsamer Display-Zeitstempel pro Frame.
+            val frameNanos = withFrameNanos { it }
+
+            val frameDtMs =
+                if (lastFrameNanos == 0L) {
+                    0.0
+                } else {
+                    ((frameNanos - lastFrameNanos) / 1_000_000.0)
+                        .coerceIn(0.0, 100.0)
+                }
+
+            lastFrameNanos = frameNanos
 
             if (NavigationSimulation.active) {
-                val simulationDt =
-                    if (lastSimulationTick == 0L) {
-                        0.05
-                    } else {
-                        ((simulationNow - lastSimulationTick) / 1000.0)
-                            .coerceIn(0.0, 0.25)
-                    }
-
-                lastSimulationTick = simulationNow
-
                 if (!NavigationSimulation.paused &&
                     !NavigationSimulation.gpsOutage) {
-                    NavigationSimulation.advance(simulationDt)
+                    NavigationSimulation.advance(frameDtMs / 1000.0)
                 }
 
                 // Beim Simulator immer automatisch dem Fahrzeug folgen.
                 centered = true
-            } else {
-                lastSimulationTick = 0L
             }
+            // Gemeinsamer Simulationsstand für Fahrzeug und Kamera.
+            val frameSimulationFix =
+                if (NavigationSimulation.active) {
+                    NavigationSimulation.fix
+                } else {
+                    null
+                }
+
             val gps = if (NavigationSimulation.active) {
-                        NavigationSimulation.fix
+                        frameSimulationFix
                             ?.takeUnless {
                                 NavigationSimulation.gpsOutage
                             }?.let {
@@ -1065,16 +1080,30 @@ internal fun NavigationMap(
                 map.style?.getSourceAs<GeoJsonSource>(
                     "dash-position"
                 )?.let { source ->
+                    if (source !== lastVehicleSource) {
+                        lastVehicleSource = source
+                        lastRenderedLat = null
+                        lastRenderedLon = null
+                        lastRenderedBearing = null
+                        lastRenderedVisible = false
+                    }
+
                     if (gps == null) {
-                        source.setGeoJson(
-                            FeatureCollection.fromFeatures(
-                                emptyArray<Feature>()
+                        if (lastRenderedVisible) {
+                            source.setGeoJson(
+                                FeatureCollection.fromFeatures(
+                                    emptyArray<Feature>()
+                                )
                             )
-                        )
+                            lastRenderedVisible = false
+                            lastRenderedLat = null
+                            lastRenderedLon = null
+                            lastRenderedBearing = null
+                        }
                     } else {
                         val bearing = (
                             if (NavigationSimulation.active)
-                                NavigationSimulation.fix?.heading
+                                frameSimulationFix?.heading
                             else navigationBearing(
                                 phoneState.value, gps
                             )
@@ -1083,7 +1112,7 @@ internal fun NavigationMap(
                             lastBearing = bearing
                         }
                         (if (NavigationSimulation.active)
-                            NavigationSimulation.fix?.heading
+                            frameSimulationFix?.heading
                         else navigationBearing(
                             phoneState.value, gps
                         ))?.let {
@@ -1097,14 +1126,24 @@ internal fun NavigationMap(
                         feature.addNumberProperty(
                             "bearing", lastBearing
                         )
-                        source.setGeoJson(feature)
+                        if (!lastRenderedVisible ||
+                            lastRenderedLat != gps.first ||
+                            lastRenderedLon != gps.second ||
+                            lastRenderedBearing != lastBearing
+                        ) {
+                            source.setGeoJson(feature)
+                            lastRenderedLat = gps.first
+                            lastRenderedLon = gps.second
+                            lastRenderedBearing = lastBearing
+                            lastRenderedVisible = true
+                        }
                     }
                 }
             }
 
             val liveFix =
                 if (NavigationSimulation.active) {
-                    NavigationSimulation.fix
+                    frameSimulationFix
                         ?.takeUnless {
                             NavigationSimulation.gpsOutage
                         }
@@ -1231,26 +1270,29 @@ internal fun NavigationMap(
                  * Zoom und Fahrtrichtung stabil im sichtbaren Bereich.
                  */
                 if (mapView.width > 0) {
-                    map.setPadding(
-                        (
-                            mapView.width *
-                                if (touringCamera) 0.26f else 0.14f
-                        ).toInt(),
-                        0,
-                        (
-                            mapView.width *
-                                if (touringCamera) 0.22f else 0.506f
-                        ).toInt(),
-                        0
-                    )
+                    val paddingLeft = (
+                        mapView.width *
+                            if (touringCamera) 0.26f else 0.14f
+                    ).toInt()
+                    val paddingRight = (
+                        mapView.width *
+                            if (touringCamera) 0.22f else 0.506f
+                    ).toInt()
+
+                    if (paddingLeft != lastPaddingLeft ||
+                        paddingRight != lastPaddingRight
+                    ) {
+                        map.setPadding(
+                            paddingLeft, 0, paddingRight, 0
+                        )
+                        lastPaddingLeft = paddingLeft
+                        lastPaddingRight = paddingRight
+                    }
                 }
 
                 val camera = map.cameraPosition
-                val now = android.os.SystemClock.elapsedRealtime()
-                val dt = if (lastFrame == 0L) 50.0
-                    else (now - lastFrame)
-                        .coerceIn(0L, 100L).toDouble()
-                lastFrame = now
+                // Identischer Frame-Abstand wie die Simulation.
+                val dt = frameDtMs
 
                 fun blend(ms: Double): Double =
                     1.0 - kotlin.math.exp(-dt / ms)
@@ -1292,12 +1334,27 @@ internal fun NavigationMap(
                         ).coerceAtLeast(0.01)
                     )
 
-                val lat = target.latitude +
-                    (followLat - target.latitude) *
-                    blend(220.0)
-                val lon = target.longitude +
-                    (followLon - target.longitude) *
-                    blend(220.0)
+                // Simulation: Kamera folgt der interpolierten
+                // Fahrzeugposition ohne zusätzliche Verzögerung.
+                // Live-GPS behält die bisherige Glättung.
+                val simulatorFollow =
+                    liveFix?.source == "simulator"
+
+                val lat = if (simulatorFollow) {
+                    followLat
+                } else {
+                    target.latitude +
+                        (followLat - target.latitude) *
+                        blend(220.0)
+                }
+
+                val lon = if (simulatorFollow) {
+                    followLon
+                } else {
+                    target.longitude +
+                        (followLon - target.longitude) *
+                        blend(220.0)
+                }
 
                 val direction =
                     if (liveFix?.source == "simulator")
@@ -1315,22 +1372,31 @@ internal fun NavigationMap(
 
                 // Kleine Richtungsschwankungen ignorieren.
                 // Kleine Kurven und GPS-Schwankungen ignorieren.
-                if (kotlin.math.abs(delta) < 15.0) {
+                if (liveFix?.source != "simulator" &&
+                    kotlin.math.abs(delta) < 15.0
+                ) {
                     delta = 0.0
                 }
 
                 val bearing = camera.bearing +
-                    delta * blend(1200.0)
+                    delta * blend(
+                        if (liveFix?.source == "simulator")
+                            450.0
+                        else
+                            1200.0
+                    )
 
                 if (kotlin.math.abs(
                         zoom - camera.zoom
                     ) > 0.001 ||
                     kotlin.math.abs(
                         lat - target.latitude
-                    ) > 0.000001 ||
+                    ) > (if (simulatorFollow) 0.00000001
+                        else 0.000001) ||
                     kotlin.math.abs(
                         lon - target.longitude
-                    ) > 0.000001 ||
+                    ) > (if (simulatorFollow) 0.00000001
+                        else 0.000001) ||
                     kotlin.math.abs(
                         bearing - camera.bearing
                     ) > 0.05) {
@@ -1349,7 +1415,7 @@ internal fun NavigationMap(
 
             }
 
-            delay(50L)
+
         }
     }
 
