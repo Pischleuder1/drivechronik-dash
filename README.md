@@ -2,7 +2,7 @@
 
 Lokales Android-Dashboard und Navigationssystem für Tesla-Fahrzeuge.
 
-**Aktuelle Version: 0.6.7**
+**Aktuelle Version: 0.6.9**
 
 ## Projektbeschreibung
 
@@ -145,6 +145,37 @@ Polling-Takt müssen noch abschließend im Fahrbetrieb
 - Vermeidung von Autobahnen
 - Navigation jederzeit beenden
 - Navigationssimulation für Tests
+
+### Navigationsdarstellung ab v0.6.8
+
+- Gemeinsamer Display-Zeittakt für Simulation und Kamera
+- Zeitbasierte Fortschreibung der Fahrtsimulation
+- Kontinuierliche Kameranachführung
+- Geschwindigkeitsabhängiger, gleitender Kartenzoom
+- Optimierte Aktualisierung der Fahrzeugposition
+- Reduzierte unnötige GeoJSON-Aktualisierungen
+
+### Fahrzeugdarstellung ab v0.6.9
+
+Im Navigationssimulator wird der Fahrzeugpfeil als
+eigenständiges, bildschirmgebundenes Overlay dargestellt.
+
+- Feste Fahrzeugposition im sichtbaren Kartenbereich
+- Kartenbewegung unterhalb des Fahrzeugpfeils
+- Von GeoJSON unabhängige Darstellung des Fahrzeugpfeils
+- Relative Fahrzeugrotation zur Kartenausrichtung
+- Berücksichtigung des CLASSIC-, TECHNIK- und TOURING-Layouts
+- Originaler Navigationspfeil mit Tesla-Symbol
+- Beibehaltung der geschwindigkeitsabhängigen Zoomsteuerung
+
+Die Änderung soll das zeitversetzte Nachspringen des
+Fahrzeugsymbols im Simulator verhindern.
+
+Die geometrische Genauigkeit und Darstellungsqualität
+werden im praktischen Simulationstest überprüft.
+
+Die Live-GPS-Navigation verwendet weiterhin ihre
+bisherige geografische Fahrzeugdarstellung.
 
 ## Online- und Offline-Karten
 
@@ -322,6 +353,27 @@ Voraussetzungen:
 - Passende Java-Installation
 - Konfigurierte Release-Signierung
 
+### Automatisierte GitHub-Releases
+
+Signierte Release-APKs werden über GitHub Actions erstellt.
+
+Der Workflow wird durch einen Versions-Tag ausgelöst
+und übernimmt:
+
+- Kompilierung der Release-APK
+- Release-Signierung
+- Erstellung der SHA-256-Prüfsumme
+- Veröffentlichung als GitHub-Release
+
+Downloads:
+
+https://github.com/Pischleuder1/drivechronik-dash/releases
+
+Die Anwendung unterstützt die integrierte Versionsprüfung
+und den Download neuer Releases.
+
+### Lokaler Build für Entwickler
+
 Release erstellen:
 
     ./gradlew clean :app:assembleRelease
@@ -335,6 +387,13 @@ eine vorhandene Installation, ohne deren App-Daten
 automatisch zu löschen.
 
 ## Versionen
+
+- **0.6.9** – Eigenständiges Fahrzeug-Overlay im
+  Navigationssimulator, feste Bildschirmposition und
+  von GeoJSON unabhängige Pfeildarstellung
+
+- **0.6.8** – Framebasierte Fahrtsimulation,
+  optimierte Kameranachführung und kontinuierlicher Kartenzoom
 
 - **0.6.7** – Automatische Tesla-BLE-Wiederverbindung,
   schnellerer zentraler Tacho-Abfragetakt für alle Cockpits,

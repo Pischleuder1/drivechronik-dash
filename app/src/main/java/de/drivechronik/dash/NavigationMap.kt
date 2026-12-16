@@ -5,6 +5,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 
 import android.location.Location
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 
 import androidx.compose.runtime.*
 import androidx.compose.foundation.background
@@ -93,6 +99,17 @@ internal fun NavigationMap(
 
     var centered by remember {
         mutableStateOf(false)
+    }
+
+    // Test: Bildschirmgebundener Fahrzeugpfeil im Simulator.
+    var simulatorArrow by remember(
+        context, activeCountry, nightMode
+    ) {
+        mutableStateOf<Triple<Float, Float, Float>?>(null)
+    }
+
+    val simulatorArrowImage = remember {
+        navigationArrowBitmap().asImageBitmap()
     }
 
     var lastOverviewGeneration by remember {
@@ -1023,6 +1040,7 @@ internal fun NavigationMap(
         var lastFrameNanos = 0L
 
         // Karten-Padding nur bei Änderungen aktualisieren.
+        var lastPaddingTop = -1
         var lastPaddingLeft = -1
         var lastPaddingRight = -1
 
@@ -1076,6 +1094,19 @@ internal fun NavigationMap(
                     }
             val map = mapState.value
 
+            val useSimulatorOverlay =
+                NavigationSimulation.active &&
+                frameSimulationFix?.source == "simulator" &&
+                centered &&
+                gps != null &&
+                map != null &&
+                mapView.width > 0 &&
+                mapView.height > 0
+
+            if (!useSimulatorOverlay) {
+                simulatorArrow = null
+            }
+
             if (map != null) {
                 map.style?.getSourceAs<GeoJsonSource>(
                     "dash-position"
@@ -1088,7 +1119,7 @@ internal fun NavigationMap(
                         lastRenderedVisible = false
                     }
 
-                    if (gps == null) {
+                    if (gps == null || useSimulatorOverlay) {
                         if (lastRenderedVisible) {
                             source.setGeoJson(
                                 FeatureCollection.fromFeatures(
@@ -1279,14 +1310,29 @@ internal fun NavigationMap(
                             if (touringCamera) 0.22f else 0.506f
                     ).toInt()
 
+                    val paddingTop =
+                        if (
+                            useSimulatorOverlay &&
+                            currentRoutePoints.size >= 2
+                        ) {
+                            (mapView.height * 0.06f).toInt()
+                        } else {
+                            0
+                        }
+
                     if (paddingLeft != lastPaddingLeft ||
-                        paddingRight != lastPaddingRight
+                        paddingRight != lastPaddingRight ||
+                        paddingTop != lastPaddingTop
                     ) {
                         map.setPadding(
-                            paddingLeft, 0, paddingRight, 0
+                            paddingLeft,
+                            paddingTop,
+                            paddingRight,
+                            0
                         )
                         lastPaddingLeft = paddingLeft
                         lastPaddingRight = paddingRight
+                        lastPaddingTop = paddingTop
                     }
                 }
 
@@ -1307,7 +1353,9 @@ internal fun NavigationMap(
                 // Blickpunkt vor das Fahrzeug verschieben.
                 // Bei STOPP (ohne Route) normal zentrieren.
                 val previewPixels =
-                    if (currentRoutePoints.size >= 2)
+                    if (useSimulatorOverlay)
+                        0.0
+                    else if (currentRoutePoints.size >= 2)
                         mapView.height * 0.03
                     else 0.0
 
@@ -1386,6 +1434,35 @@ internal fun NavigationMap(
                             1200.0
                     )
 
+                if (useSimulatorOverlay) {
+                    frameSimulationFix?.heading?.let {
+                        lastBearing = it
+                        lastDriveBearing = it
+                    }
+
+                    val anchorX = (
+                        mapView.width +
+                        lastPaddingLeft -
+                        lastPaddingRight
+                    ) / 2f
+
+                    val anchorY = (
+                        mapView.height +
+                        lastPaddingTop
+                    ) / 2f
+
+                    val relativeBearing =
+                        ((lastBearing.toDouble() -
+                            bearing + 540.0) % 360.0 -
+                            180.0).toFloat()
+
+                    simulatorArrow = Triple(
+                        anchorX,
+                        anchorY,
+                        relativeBearing
+                    )
+                }
+
                 if (kotlin.math.abs(
                         zoom - camera.zoom
                     ) > 0.001 ||
@@ -1447,6 +1524,39 @@ internal fun NavigationMap(
             factory = { mapView },
             modifier = Modifier.matchParentSize()
         )
+
+        Canvas(
+            modifier = Modifier.matchParentSize()
+        ) {
+            simulatorArrow?.let { arrow ->
+
+                val anchor = Offset(
+                    arrow.first,
+                    arrow.second
+                )
+
+                val arrowSize = (
+                    simulatorArrowImage.width * 0.72f
+                ).toInt().coerceAtLeast(1)
+
+                rotate(
+                    degrees = arrow.third,
+                    pivot = anchor
+                ) {
+                    drawImage(
+                        image = simulatorArrowImage,
+                        dstOffset = IntOffset(
+                            (anchor.x - arrowSize / 2f).toInt(),
+                            (anchor.y - arrowSize / 2f).toInt()
+                        ),
+                        dstSize = IntSize(
+                            arrowSize,
+                            arrowSize
+                        )
+                    )
+                }
+            }
+        }
 
         Box(
             modifier = Modifier

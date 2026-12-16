@@ -1,5 +1,70 @@
 # Changelog – drivechronik-dash
 
+## [0.6.9] – 2026-12-16
+
+### Verbessert
+
+- Eigenständiges Fahrzeug-Overlay im Navigationssimulator.
+- Fahrzeugpfeil unabhängig von asynchronen GeoJSON-Updates.
+- Feste Position im sichtbaren Kartenbereich.
+- Relative Rotation zwischen Fahrzeugpfeil und Karte.
+- Berücksichtigung des Karten-Paddings der Cockpit-Layouts.
+- Beibehaltung des Navigationspfeils mit Tesla-Symbol.
+
+### Hinweise
+
+- Die neue Darstellung ist zunächst auf die Simulation beschränkt.
+- Die bisherige Live-GPS-Fahrzeugdarstellung bleibt erhalten.
+- Praktische Abnahme der neuen Darstellung steht noch aus.
+
+## [0.6.8] – 2026-12-15
+
+### Verbessert
+
+- Gemeinsamer Frame-Zeitstempel für Simulation und Kamera.
+- Zeitbasierte Fortschreibung der simulierten Position.
+- Optimierte Kameranachführung und Zoomübergänge.
+- Reduzierte unnötige GeoJSON-Aktualisierungen.
+- Karten-Padding wird nur bei Änderungen aktualisiert.
+
+## [0.6.7] – 2026-11-22
+
+### Verbessert
+
+- Automatische Tesla-BLE-Wiederverbindung.
+- Zentraler BLE-Abfragetakt von 250 ms.
+- Live-Geschwindigkeit in allen Cockpit-Layouts.
+- Live-Leistung und Rekuperation.
+- Tesla-Navigationsinformationen.
+- Überarbeitetes TOURING-Cockpit.
+
+### Hinweise
+
+- Die Live-Telemetrie befindet sich weiterhin in der
+  fahrzeugseitigen Verifizierung.
+
+## [0.6.5] – 2026-11-19
+
+### Verbessert
+
+- Erweiterungen der Tesla-BLE-Anbindung.
+- Erweiterte Verarbeitung der Fahrzeugtelemetrie.
+
+## [0.6.3] – 2026-11-15
+
+### Verbessert
+
+- Gemeinsames kompaktes Ladestations-Popup.
+- Übersichtliche Standort- und Anschlussinformationen.
+- Dauerhaft sichtbare Navigationsschaltfläche.
+
+## [0.6.2] – 2026-11-15
+
+### Verbessert
+
+- Verbesserungen am TOURING-Dashboard.
+- Verbesserungen der Navigationsdarstellung.
+
 ## [0.6.1] – 2026-10-15
 
 ### Fehlerbehebungen
