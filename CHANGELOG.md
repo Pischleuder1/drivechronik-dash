@@ -1,5 +1,21 @@
 # Changelog – drivechronik-dash
 
+## [0.6.10] – 2026-12-16
+
+### Verbessert
+
+- Bildschirmgebundenes Fahrzeug-Overlay auch im LIVE-Modus.
+- Einheitliche Positionslogik für LIVE und Simulation.
+- Direkte Zentrierung bei Aktivierung der Fahrzeugverfolgung.
+- Relative Fahrzeugrotation zur Kartenausrichtung.
+- Beibehaltung der GPS-Positionsglättung.
+- Geografische Fahrzeugdarstellung bei freier Kartenansicht.
+
+### Hinweise
+
+- Kotlin-Kompilierung erfolgreich.
+- Praktische Abnahme im realen Fahrbetrieb steht noch aus.
+
 ## [0.6.9] – 2026-12-16
 
 ### Verbessert

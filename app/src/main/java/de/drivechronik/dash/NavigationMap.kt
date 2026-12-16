@@ -101,14 +101,14 @@ internal fun NavigationMap(
         mutableStateOf(false)
     }
 
-    // Test: Bildschirmgebundener Fahrzeugpfeil im Simulator.
-    var simulatorArrow by remember(
+    // Bildschirmgebundener Fahrzeugpfeil bei Fahrzeugverfolgung.
+    var followArrow by remember(
         context, activeCountry, nightMode
     ) {
         mutableStateOf<Triple<Float, Float, Float>?>(null)
     }
 
-    val simulatorArrowImage = remember {
+    val followArrowImage = remember {
         navigationArrowBitmap().asImageBitmap()
     }
 
@@ -1082,6 +1082,16 @@ internal fun NavigationMap(
                     null
                 }
 
+            val liveFix =
+                if (NavigationSimulation.active) {
+                    frameSimulationFix
+                        ?.takeUnless {
+                            NavigationSimulation.gpsOutage
+                        }
+                } else {
+                    currentNavigationFix(phoneState.value)
+                }
+
             val gps = if (NavigationSimulation.active) {
                         frameSimulationFix
                             ?.takeUnless {
@@ -1094,17 +1104,19 @@ internal fun NavigationMap(
                     }
             val map = mapState.value
 
-            val useSimulatorOverlay =
-                NavigationSimulation.active &&
-                frameSimulationFix?.source == "simulator" &&
+            // Gemeinsames Fahrzeug-Overlay fuer LIVE und Simulation.
+            val useFollowOverlay =
                 centered &&
-                gps != null &&
+                liveFix != null &&
                 map != null &&
                 mapView.width > 0 &&
                 mapView.height > 0
 
-            if (!useSimulatorOverlay) {
-                simulatorArrow = null
+            val enteringFollowOverlay =
+                useFollowOverlay && followArrow == null
+
+            if (!useFollowOverlay) {
+                followArrow = null
             }
 
             if (map != null) {
@@ -1119,7 +1131,7 @@ internal fun NavigationMap(
                         lastRenderedVisible = false
                     }
 
-                    if (gps == null || useSimulatorOverlay) {
+                    if (gps == null || useFollowOverlay) {
                         if (lastRenderedVisible) {
                             source.setGeoJson(
                                 FeatureCollection.fromFeatures(
@@ -1171,16 +1183,6 @@ internal fun NavigationMap(
                     }
                 }
             }
-
-            val liveFix =
-                if (NavigationSimulation.active) {
-                    frameSimulationFix
-                        ?.takeUnless {
-                            NavigationSimulation.gpsOutage
-                        }
-                } else {
-                    currentNavigationFix(phoneState.value)
-                }
 
             val cameraGps = liveFix?.let {
                 it.point.lat to it.point.lon
@@ -1312,7 +1314,7 @@ internal fun NavigationMap(
 
                     val paddingTop =
                         if (
-                            useSimulatorOverlay &&
+                            useFollowOverlay &&
                             currentRoutePoints.size >= 2
                         ) {
                             (mapView.height * 0.06f).toInt()
@@ -1353,7 +1355,7 @@ internal fun NavigationMap(
                 // Blickpunkt vor das Fahrzeug verschieben.
                 // Bei STOPP (ohne Route) normal zentrieren.
                 val previewPixels =
-                    if (useSimulatorOverlay)
+                    if (useFollowOverlay)
                         0.0
                     else if (currentRoutePoints.size >= 2)
                         mapView.height * 0.03
@@ -1388,7 +1390,10 @@ internal fun NavigationMap(
                 val simulatorFollow =
                     liveFix?.source == "simulator"
 
-                val lat = if (simulatorFollow) {
+                val directFollow =
+                    simulatorFollow || enteringFollowOverlay
+
+                val lat = if (directFollow) {
                     followLat
                 } else {
                     target.latitude +
@@ -1396,7 +1401,7 @@ internal fun NavigationMap(
                         blend(220.0)
                 }
 
-                val lon = if (simulatorFollow) {
+                val lon = if (directFollow) {
                     followLon
                 } else {
                     target.longitude +
@@ -1434,10 +1439,19 @@ internal fun NavigationMap(
                             1200.0
                     )
 
-                if (useSimulatorOverlay) {
-                    frameSimulationFix?.heading?.let {
+                if (useFollowOverlay) {
+                    direction?.let {
                         lastBearing = it
                         lastDriveBearing = it
+                    }
+
+                    if (
+                        direction == null &&
+                        !NavigationSimulation.active
+                    ) {
+                        currentCompass?.let {
+                            lastBearing = it
+                        }
                     }
 
                     val anchorX = (
@@ -1456,7 +1470,7 @@ internal fun NavigationMap(
                             bearing + 540.0) % 360.0 -
                             180.0).toFloat()
 
-                    simulatorArrow = Triple(
+                    followArrow = Triple(
                         anchorX,
                         anchorY,
                         relativeBearing
@@ -1528,7 +1542,7 @@ internal fun NavigationMap(
         Canvas(
             modifier = Modifier.matchParentSize()
         ) {
-            simulatorArrow?.let { arrow ->
+            followArrow?.let { arrow ->
 
                 val anchor = Offset(
                     arrow.first,
@@ -1536,7 +1550,7 @@ internal fun NavigationMap(
                 )
 
                 val arrowSize = (
-                    simulatorArrowImage.width * 0.72f
+                    followArrowImage.width * 0.72f
                 ).toInt().coerceAtLeast(1)
 
                 rotate(
@@ -1544,7 +1558,7 @@ internal fun NavigationMap(
                     pivot = anchor
                 ) {
                     drawImage(
-                        image = simulatorArrowImage,
+                        image = followArrowImage,
                         dstOffset = IntOffset(
                             (anchor.x - arrowSize / 2f).toInt(),
                             (anchor.y - arrowSize / 2f).toInt()

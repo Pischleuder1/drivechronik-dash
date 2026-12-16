@@ -2,7 +2,7 @@
 
 Lokales Android-Dashboard und Navigationssystem für Tesla-Fahrzeuge.
 
-**Aktuelle Version: 0.6.9**
+**Aktuelle Version: 0.6.10**
 
 ## Projektbeschreibung
 
@@ -174,8 +174,28 @@ Fahrzeugsymbols im Simulator verhindern.
 Die geometrische Genauigkeit und Darstellungsqualität
 werden im praktischen Simulationstest überprüft.
 
-Die Live-GPS-Navigation verwendet weiterhin ihre
-bisherige geografische Fahrzeugdarstellung.
+In Version 0.6.9 war diese Darstellung zunächst
+auf den Navigationssimulator beschränkt.
+
+### Gemeinsames Fahrzeug-Overlay ab v0.6.10
+
+Das bildschirmgebundene Fahrzeug-Overlay steht nun
+auch während der realen Fahrt zur Verfügung.
+
+- Einheitliche Fahrzeugdarstellung in LIVE und Simulation
+- Feste Fahrzeugposition bei aktiver Fahrzeugverfolgung
+- Kartenbewegung unterhalb des Fahrzeugpfeils
+- Relative Fahrzeugrotation zur Kartenausrichtung
+- Beibehaltung der GPS-Positionsglättung
+- Geografischer Fahrzeugmarker bei freier Kartenansicht
+- Nutzung der vorhandenen Navigationspositionsquellen
+- Beibehaltung der geschwindigkeitsabhängigen Kameraführung
+
+Bei fehlender Navigationsposition wird das feste
+Fahrzeug-Overlay deaktiviert.
+
+Die praktische Verifizierung im realen Fahrbetrieb
+steht noch aus.
 
 ## Online- und Offline-Karten
 
@@ -387,6 +407,9 @@ eine vorhandene Installation, ohne deren App-Daten
 automatisch zu löschen.
 
 ## Versionen
+
+- **0.6.10** – Gemeinsames Fahrzeug-Overlay für LIVE
+  und Simulation mit unveränderter GPS-Positionsglättung
 
 - **0.6.9** – Eigenständiges Fahrzeug-Overlay im
   Navigationssimulator, feste Bildschirmposition und
