@@ -2,7 +2,7 @@
 
 Lokales Android-Dashboard und Navigationssystem für Tesla-Fahrzeuge.
 
-**Aktuelle Version: 0.6.10**
+**Aktuelle Version: 0.6.11**
 
 ## Projektbeschreibung
 
@@ -339,6 +339,24 @@ Fahrzeugdaten behandelt.
 Die Diagnosefunktionen dienen überwiegend
 der Entwicklung und Fehlersuche.
 
+### Navigations-Performance-Diagnose ab v0.6.11
+
+Zur Untersuchung periodischer Kartenruckler werden
+folgende Laufzeitwerte erfasst:
+
+- UI-Frame-Abstände
+- MapLibre-Render-Frame-Abstände
+- GPS-Aktualisierungsintervalle
+- Zeit seit der letzten Positionsänderung
+- Anzahl und Laufzeit der Kameraaktualisierungen
+- Aktive Navigationspositionsquelle
+
+Die Diagnoseausgabe erfolgt über Android Logcat
+mit dem Log-Tag `DashNavPerf`.
+
+Es werden keine geografischen Koordinaten protokolliert.
+Die bestehende Navigationssteuerung bleibt unverändert.
+
 ## Kartenpakete
 
 Die großen Offline-Daten werden bewusst
@@ -407,6 +425,9 @@ eine vorhandene Installation, ohne deren App-Daten
 automatisch zu löschen.
 
 ## Versionen
+
+- **0.6.11** – Erweiterte Performance-Diagnose
+  zur Untersuchung periodischer Kartenruckler
 
 - **0.6.10** – Gemeinsames Fahrzeug-Overlay für LIVE
   und Simulation mit unveränderter GPS-Positionsglättung

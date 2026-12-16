@@ -1,5 +1,22 @@
 # Changelog – drivechronik-dash
 
+## [0.6.11] – 2026-12-16
+
+### Hinzugefügt
+
+- Laufzeitdiagnose für UI- und MapLibre-Render-Frames.
+- Messung der GPS-Aktualisierungsintervalle.
+- Messung der Kameraaktualisierungen und Aufrufdauer.
+- Diagnose der aktiven Navigationspositionsquelle.
+- Kompakte Logcat-Ausgabe über DashNavPerf.
+
+### Hinweise
+
+- Keine Protokollierung geografischer Koordinaten.
+- Fahrzeug-Overlay und Navigationslogik unverändert.
+- Diagnose-Release zur Ursachenanalyse von Kartenrucklern.
+- Kotlin-Kompilierung erfolgreich.
+
 ## [0.6.10] – 2026-12-16
 
 ### Verbessert

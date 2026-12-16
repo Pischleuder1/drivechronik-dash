@@ -1035,6 +1035,27 @@ internal fun NavigationMap(
         }
     }
 
+    val navigationPerf = remember(mapView) {
+        NavigationFrameDiagnostics()
+    }
+
+    DisposableEffect(mapView, navigationPerf) {
+
+        val listener =
+            MapView.OnDidFinishRenderingFrameListener {
+                _, _, _ ->
+                navigationPerf.renderFrame()
+            }
+
+        mapView.addOnDidFinishRenderingFrameListener(listener)
+
+        onDispose {
+            mapView.removeOnDidFinishRenderingFrameListener(
+                listener
+            )
+        }
+    }
+
     LaunchedEffect(mapView) {
         var nearTurn = false
         var lastFrameNanos = 0L
@@ -1103,6 +1124,12 @@ internal fun NavigationMap(
                         weatherCoordinates(phoneState.value)
                     }
             val map = mapState.value
+
+            navigationPerf.tick(
+                centered && map != null,
+                frameNanos,
+                liveFix
+            )
 
             // Gemeinsames Fahrzeug-Overlay fuer LIVE und Simulation.
             val useFollowOverlay =
@@ -1492,6 +1519,8 @@ internal fun NavigationMap(
                         bearing - camera.bearing
                     ) > 0.05) {
 
+                    val cameraStartNanos = System.nanoTime()
+
                     map.moveCamera(
                         CameraUpdateFactory.newCameraPosition(
                             CameraPosition.Builder()
@@ -1500,6 +1529,10 @@ internal fun NavigationMap(
                                 .bearing(bearing)
                                 .build()
                         )
+                    )
+
+                    navigationPerf.cameraMove(
+                        System.nanoTime() - cameraStartNanos
                     )
                 }
                 }
@@ -1871,4 +1904,207 @@ private fun trafficRoadworkBitmap(): android.graphics.Bitmap {
     canvas.drawLine(16f, 49f, 29f, 49f, black)
 
     return bitmap
+}
+
+
+/*
+ * Temporäre Navigations-Performance-Diagnose.
+ * Keine Protokollierung geografischer Koordinaten.
+ */
+private class NavigationFrameDiagnostics {
+
+    private var active = false
+
+    private var reportAt = 0L
+    private var lastUiFrame = 0L
+    private var lastRenderFrame = 0L
+
+    private var lastFixAt = 0L
+    private var lastFixStamp = Long.MIN_VALUE
+
+    private var lastPositionAt = 0L
+    private var lastLat: Double? = null
+    private var lastLon: Double? = null
+
+    private var source = "none"
+
+    private var uiFrames = 0
+    private var renderFrames = 0
+    private var gpsUpdates = 0
+    private var positionUpdates = 0
+    private var cameraMoves = 0
+
+    private var uiMax = 0L
+    private var renderMax = 0L
+    private var gpsMax = 0L
+    private var cameraMax = 0L
+
+    private fun ms(nanos: Long): Long =
+        nanos.coerceAtLeast(0L) / 1_000_000L
+
+    private fun clearWindow() {
+        uiFrames = 0
+        renderFrames = 0
+        gpsUpdates = 0
+        positionUpdates = 0
+        cameraMoves = 0
+
+        uiMax = 0L
+        renderMax = 0L
+        gpsMax = 0L
+        cameraMax = 0L
+    }
+
+    @Synchronized
+    fun renderFrame() {
+
+        if (!active) return
+
+        val now = System.nanoTime()
+
+        if (lastRenderFrame != 0L) {
+            renderMax = maxOf(
+                renderMax,
+                now - lastRenderFrame
+            )
+        }
+
+        lastRenderFrame = now
+        renderFrames++
+    }
+
+    @Synchronized
+    fun cameraMove(durationNanos: Long) {
+
+        if (!active) return
+
+        cameraMoves++
+
+        cameraMax = maxOf(
+            cameraMax,
+            durationNanos
+        )
+    }
+
+    @Synchronized
+    fun tick(
+        enabled: Boolean,
+        frameNanos: Long,
+        fix: NavigationGpsFix?
+    ) {
+
+        if (!enabled) {
+            active = false
+            return
+        }
+
+        val now = System.nanoTime()
+
+        if (!active) {
+            active = true
+            reportAt = now
+
+            lastUiFrame = 0L
+            lastRenderFrame = now
+
+            lastFixAt = 0L
+            lastFixStamp = Long.MIN_VALUE
+
+            lastPositionAt = 0L
+            lastLat = null
+            lastLon = null
+
+            source = "none"
+
+            clearWindow()
+        }
+
+        if (lastUiFrame != 0L) {
+            uiMax = maxOf(
+                uiMax,
+                frameNanos - lastUiFrame
+            )
+        }
+
+        lastUiFrame = frameNanos
+        uiFrames++
+
+        val newSource = fix?.source ?: "none"
+
+        if (source != newSource) {
+            source = newSource
+            lastFixStamp = Long.MIN_VALUE
+            lastFixAt = 0L
+            lastPositionAt = 0L
+            lastLat = null
+            lastLon = null
+        }
+
+        if (fix != null) {
+
+            if (fix.timestampNanos != lastFixStamp) {
+
+                if (lastFixAt != 0L) {
+                    gpsMax = maxOf(
+                        gpsMax,
+                        now - lastFixAt
+                    )
+                }
+
+                lastFixAt = now
+                lastFixStamp = fix.timestampNanos
+                gpsUpdates++
+            }
+
+            if (
+                lastLat != fix.point.lat ||
+                lastLon != fix.point.lon
+            ) {
+                lastLat = fix.point.lat
+                lastLon = fix.point.lon
+                lastPositionAt = now
+                positionUpdates++
+            }
+        }
+
+        if (now - reportAt >= 1_000_000_000L) {
+
+            val renderGap = maxOf(
+                renderMax,
+                now - lastRenderFrame
+            )
+
+            val gpsGap = if (lastFixAt != 0L) {
+                maxOf(gpsMax, now - lastFixAt)
+            } else {
+                gpsMax
+            }
+
+            val positionAge =
+                if (lastPositionAt != 0L) {
+                    ms(now - lastPositionAt)
+                } else {
+                    -1L
+                }
+
+            android.util.Log.i(
+                "DashNavPerf",
+                "source=$source " +
+                    "windowMs=${ms(now - reportAt)} " +
+                    "uiFrames=$uiFrames " +
+                    "uiMaxMs=${ms(uiMax)} " +
+                    "renderFrames=$renderFrames " +
+                    "renderMaxMs=${ms(renderGap)} " +
+                    "gpsUpdates=$gpsUpdates " +
+                    "gpsMaxMs=${ms(gpsGap)} " +
+                    "positionUpdates=$positionUpdates " +
+                    "positionAgeMs=$positionAge " +
+                    "cameraMoves=$cameraMoves " +
+                    "cameraMaxMs=${ms(cameraMax)}"
+            )
+
+            clearWindow()
+            reportAt = now
+        }
+    }
 }
