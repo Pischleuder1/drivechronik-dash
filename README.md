@@ -2,7 +2,7 @@
 
 Lokales Android-Dashboard und Navigationssystem für Tesla-Fahrzeuge.
 
-**Aktuelle Version: 0.6.11**
+**Aktuelle Version: 0.6.12**
 
 ## Projektbeschreibung
 
@@ -357,6 +357,25 @@ mit dem Log-Tag `DashNavPerf`.
 Es werden keine geografischen Koordinaten protokolliert.
 Die bestehende Navigationssteuerung bleibt unverändert.
 
+### Permanente Performance-Aufzeichnung ab v0.6.12
+
+Die Navigations-Performance wird automatisch im
+internen App-Speicher aufgezeichnet.
+
+- Hintergrundbasierte CSV-Aufzeichnung
+- Messung unabhängig vom Android-Logcat-Puffer
+- Erhalt der Messwerte nach einem App-Neustart
+- Automatische Dateirotation
+- Speicherbedarf auf etwa 4 MiB begrenzt
+- Export über das Service-Menü
+- Keine Speicherung geografischer Koordinaten
+
+Das Service-Menü wird durch fünf Sekunden langes
+Drücken auf den Dashboard-Titel geöffnet.
+
+Über die Schaltfläche „Navigation-Performance
+exportieren“ können die Messwerte gespeichert werden.
+
 ## Kartenpakete
 
 Die großen Offline-Daten werden bewusst
@@ -425,6 +444,9 @@ eine vorhandene Installation, ohne deren App-Daten
 automatisch zu löschen.
 
 ## Versionen
+
+- **0.6.12** – Permanente Navigations-Performance-
+  Aufzeichnung mit CSV-Export im Service-Menü
 
 - **0.6.11** – Erweiterte Performance-Diagnose
   zur Untersuchung periodischer Kartenruckler

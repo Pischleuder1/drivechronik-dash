@@ -1,5 +1,26 @@
 # Changelog – drivechronik-dash
 
+## [0.6.12] – 2026-12-17
+
+### Hinzugefügt
+
+- Permanente Navigations-Performance-Aufzeichnung.
+- Hintergrundbasierte Speicherung der Messwerte.
+- Automatische Dateirotation.
+- CSV-Export über das Service-Menü.
+- Erfassung des Fahrzeugverfolgungs- und Kartenstatus.
+
+### Verbessert
+
+- Diagnose unabhängig vom Android-Logcat-Puffer.
+- Messwerte bleiben nach einem App-Neustart erhalten.
+
+### Hinweise
+
+- Keine Speicherung geografischer Koordinaten.
+- Bestehendes Fahrzeug-Overlay unverändert.
+- Praktische Exportprüfung steht noch aus.
+
 ## [0.6.11] – 2026-12-16
 
 ### Hinzugefügt

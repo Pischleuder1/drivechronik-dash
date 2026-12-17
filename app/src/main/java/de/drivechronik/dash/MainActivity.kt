@@ -1661,6 +1661,54 @@ private fun DiagnosticsControlOverlay(
     modifier: Modifier = Modifier
 ) {
 
+    val performanceContext = LocalContext.current
+
+    val performanceScope =
+        androidx.compose.runtime.rememberCoroutineScope()
+
+    val performanceExport =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("text/csv")
+        ) { uri ->
+
+            if (uri != null) {
+
+                performanceScope.launch {
+
+                    val result = withContext(Dispatchers.IO) {
+
+                        runCatching {
+                            NavigationPerformanceStore.export(
+                                performanceContext,
+                                uri
+                            )
+                        }
+                    }
+
+                    val message = result.fold(
+                        onSuccess = { hasData ->
+                            if (hasData) {
+                                "Performance-Diagnose exportiert"
+                            } else {
+                                "Noch keine Messwerte vorhanden"
+                            }
+                        },
+                        onFailure = {
+                            "Export fehlgeschlagen: " +
+                                (it.message ?: "Unbekannter Fehler")
+                        }
+                    )
+
+                    android.widget.Toast.makeText(
+                        performanceContext,
+                        message,
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+
     var showDialog by
         remember {
             mutableStateOf(
@@ -2037,6 +2085,28 @@ private fun DiagnosticsControlOverlay(
                             12.sp
                     )
 
+
+                    Button(
+                        onClick = {
+                            performanceExport.launch(
+                                "drivechronik-navigation-performance.csv"
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DashBlue,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("Navigation-Performance exportieren")
+                    }
+
+                    Text(
+                        text =
+                            "Automatische Karten- und GPS-Taktmessung. Keine geografischen Koordinaten.",
+                        color = DashMuted,
+                        fontSize = 11.sp
+                    )
 
                     Text(
                         text =

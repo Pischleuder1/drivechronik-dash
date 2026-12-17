@@ -1036,7 +1036,7 @@ internal fun NavigationMap(
     }
 
     val navigationPerf = remember(mapView) {
-        NavigationFrameDiagnostics()
+        NavigationFrameDiagnostics(context.applicationContext)
     }
 
     DisposableEffect(mapView, navigationPerf) {
@@ -1126,9 +1126,12 @@ internal fun NavigationMap(
             val map = mapState.value
 
             navigationPerf.tick(
-                centered && map != null,
+                true,
                 frameNanos,
-                liveFix
+                liveFix,
+                NavigationSimulation.active,
+                centered,
+                map != null
             )
 
             // Gemeinsames Fahrzeug-Overlay fuer LIVE und Simulation.
@@ -1911,7 +1914,9 @@ private fun trafficRoadworkBitmap(): android.graphics.Bitmap {
  * Temporäre Navigations-Performance-Diagnose.
  * Keine Protokollierung geografischer Koordinaten.
  */
-private class NavigationFrameDiagnostics {
+private class NavigationFrameDiagnostics(
+    private val context: android.content.Context
+) {
 
     private var active = false
 
@@ -1990,7 +1995,10 @@ private class NavigationFrameDiagnostics {
     fun tick(
         enabled: Boolean,
         frameNanos: Long,
-        fix: NavigationGpsFix?
+        fix: NavigationGpsFix?,
+        simulation: Boolean,
+        centered: Boolean,
+        mapReady: Boolean
     ) {
 
         if (!enabled) {
@@ -2086,6 +2094,28 @@ private class NavigationFrameDiagnostics {
                 } else {
                     -1L
                 }
+
+            NavigationPerformanceStore.record(
+                context,
+                listOf(
+                    System.currentTimeMillis(),
+                    source,
+                    simulation,
+                    centered,
+                    mapReady,
+                    ms(now - reportAt),
+                    uiFrames,
+                    ms(uiMax),
+                    renderFrames,
+                    ms(renderGap),
+                    gpsUpdates,
+                    ms(gpsGap),
+                    positionUpdates,
+                    positionAge,
+                    cameraMoves,
+                    ms(cameraMax)
+                ).joinToString(",")
+            )
 
             android.util.Log.i(
                 "DashNavPerf",
