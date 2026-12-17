@@ -1057,6 +1057,8 @@ internal fun NavigationMap(
     }
 
     LaunchedEffect(mapView) {
+        val positionPredictor = NavigationPositionPredictor()
+
         var nearTurn = false
         var lastFrameNanos = 0L
 
@@ -1214,13 +1216,82 @@ internal fun NavigationMap(
                 }
             }
 
-            val cameraGps = liveFix?.let {
+            val rawCameraGps = liveFix?.let {
                 it.point.lat to it.point.lon
             } ?: if (NavigationSimulation.active) {
                 null
             } else {
                 weatherCoordinates(phoneState.value)
             }
+
+            val cameraGps =
+                if (
+                    useFollowOverlay &&
+                    !NavigationSimulation.active &&
+                    liveFix != null
+                ) {
+
+                    val phoneNow =
+                        android.os.SystemClock.elapsedRealtimeNanos()
+
+                    val teslaNow = System.nanoTime()
+
+                    val phoneSpeedMps =
+                        phoneState.value?.takeIf {
+                            it.hasSpeed() &&
+                            (phoneNow - it.elapsedRealtimeNanos) in
+                                0L..2_500_000_000L
+                        }?.speed?.toDouble()
+
+                    val snapshot =
+                        de.drivechronik.dash.data
+                            .TeslaDashboardRepository.snapshot.value
+
+                    val teslaSpeedFresh =
+                        snapshot.driveUpdatedAtNanos?.let {
+                            teslaNow - it in 0L..2_500_000_000L
+                        } == true
+
+                    val teslaSpeedMps =
+                        if (teslaSpeedFresh) {
+                            snapshot.drive?.speed
+                                ?.takeIf { it >= 0L }
+                                ?.toDouble()
+                                ?.times(0.44704)
+                        } else {
+                            null
+                        }
+
+                    val predictionSpeed =
+                        if (liveFix.source == "tesla") {
+                            teslaSpeedMps ?: phoneSpeedMps
+                        } else {
+                            phoneSpeedMps
+                        }
+
+                    val predictionNow =
+                        if (liveFix.source == "tesla") {
+                            teslaNow
+                        } else {
+                            phoneNow
+                        }
+
+                    val predicted =
+                        positionPredictor.predict(
+                            liveFix,
+                            predictionNow,
+                            predictionSpeed
+                        )
+
+                    predicted?.let {
+                        it.lat to it.lon
+                    } ?: rawCameraGps
+
+                } else {
+
+                    positionPredictor.reset()
+                    rawCameraGps
+                }
 
             if (centered && cameraGps != null && map != null) {
 
@@ -1356,12 +1427,6 @@ internal fun NavigationMap(
                         paddingRight != lastPaddingRight ||
                         paddingTop != lastPaddingTop
                     ) {
-                        map.setPadding(
-                            paddingLeft,
-                            paddingTop,
-                            paddingRight,
-                            0
-                        )
                         lastPaddingLeft = paddingLeft
                         lastPaddingRight = paddingRight
                         lastPaddingTop = paddingTop
@@ -1369,6 +1434,25 @@ internal fun NavigationMap(
                 }
 
                 val camera = map.cameraPosition
+
+                val desiredPadding = doubleArrayOf(
+                    lastPaddingLeft.coerceAtLeast(0).toDouble(),
+                    lastPaddingTop.coerceAtLeast(0).toDouble(),
+                    lastPaddingRight.coerceAtLeast(0).toDouble(),
+                    0.0
+                )
+
+                val actualPadding = camera.padding
+
+                val paddingChanged =
+                    actualPadding == null ||
+                    actualPadding.size != 4 ||
+                    desiredPadding.indices.any { index ->
+                        kotlin.math.abs(
+                            desiredPadding[index] -
+                                actualPadding[index]
+                        ) > 0.5
+                    }
                 // Identischer Frame-Abstand wie die Simulation.
                 val dt = frameDtMs
 
@@ -1443,8 +1527,9 @@ internal fun NavigationMap(
                     if (liveFix?.source == "simulator")
                         liveFix.heading
                     else if (liveFix != null)
-                        navigationBearing(
-                            phoneState.value, cameraGps
+                        liveFix.heading ?: navigationBearing(
+                            phoneState.value,
+                            liveFix.point.lat to liveFix.point.lon
                         )
                     else null
 
@@ -1469,45 +1554,10 @@ internal fun NavigationMap(
                             1200.0
                     )
 
-                if (useFollowOverlay) {
-                    direction?.let {
-                        lastBearing = it
-                        lastDriveBearing = it
-                    }
-
-                    if (
-                        direction == null &&
-                        !NavigationSimulation.active
-                    ) {
-                        currentCompass?.let {
-                            lastBearing = it
-                        }
-                    }
-
-                    val anchorX = (
-                        mapView.width +
-                        lastPaddingLeft -
-                        lastPaddingRight
-                    ) / 2f
-
-                    val anchorY = (
-                        mapView.height +
-                        lastPaddingTop
-                    ) / 2f
-
-                    val relativeBearing =
-                        ((lastBearing.toDouble() -
-                            bearing + 540.0) % 360.0 -
-                            180.0).toFloat()
-
-                    followArrow = Triple(
-                        anchorX,
-                        anchorY,
-                        relativeBearing
-                    )
-                }
-
-                if (kotlin.math.abs(
+                if (
+                    enteringFollowOverlay ||
+                    paddingChanged ||
+                    kotlin.math.abs(
                         zoom - camera.zoom
                     ) > 0.001 ||
                     kotlin.math.abs(
@@ -1530,6 +1580,7 @@ internal fun NavigationMap(
                                 .target(LatLng(lat, lon))
                                 .zoom(zoom)
                                 .bearing(bearing)
+                                .padding(desiredPadding)
                                 .build()
                         )
                     )
@@ -1537,6 +1588,56 @@ internal fun NavigationMap(
                     navigationPerf.cameraMove(
                         System.nanoTime() - cameraStartNanos
                     )
+                }
+
+                if (useFollowOverlay) {
+
+                    direction?.let {
+                        lastBearing = it
+                        lastDriveBearing = it
+                    }
+
+                    if (
+                        direction == null &&
+                        !NavigationSimulation.active
+                    ) {
+                        currentCompass?.let {
+                            lastBearing = it
+                        }
+                    }
+
+                    val actualCamera = map.cameraPosition
+                    val actualTarget = actualCamera.target
+
+                    if (actualTarget != null) {
+
+                        val screenPosition =
+                            map.projection.toScreenLocation(
+                                actualTarget
+                            )
+
+                        val relativeBearing =
+                            ((lastBearing.toDouble() -
+                                actualCamera.bearing +
+                                540.0) % 360.0 -
+                                180.0).toFloat()
+
+                        if (
+                            screenPosition.x.isFinite() &&
+                            screenPosition.y.isFinite()
+                        ) {
+                            followArrow = Triple(
+                                screenPosition.x,
+                                screenPosition.y,
+                                relativeBearing
+                            )
+                        } else {
+                            followArrow = null
+                        }
+
+                    } else {
+                        followArrow = null
+                    }
                 }
                 }
 

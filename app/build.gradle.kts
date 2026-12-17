@@ -37,8 +37,8 @@ android {
         applicationId = "de.drivechronik.dash"
         minSdk = 31
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.6.12"
+        versionCode = 30
+        versionName = "0.6.13"
     }
 
     signingConfigs {

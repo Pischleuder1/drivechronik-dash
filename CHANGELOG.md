@@ -1,5 +1,32 @@
 # Changelog – drivechronik-dash
 
+## [0.6.13] – 2026-12-17
+
+### Hinzugefügt
+
+- Zeitbasierte visuelle Positionsvorhersage im LIVE-Modus.
+- Nutzung der Tesla-Geschwindigkeit und Fahrtrichtung.
+- Smartphone-Geschwindigkeit als Fallback.
+- Zeitlimit von 2,5 Sekunden und Distanzlimit von 100 Metern.
+- Sieben Regressionstests für die Positionsvorhersage.
+
+### Verbessert
+
+- Direkte Integration des Karten-Paddings in die Kameraposition.
+- Ausrichtung des Fahrzeugpfeils anhand der MapLibre-Projektion.
+- Synchronisierung der Fahrzeug- und Kartenrotation.
+- Erzwungene Zentrierung beim Wechsel zur Fahrzeugverfolgung.
+- Kontinuierliche visuelle Kameranachführung zwischen GPS-Meldungen.
+
+### Hinweise
+
+- Reale Positionsdaten für Routing unverändert.
+- Navigationssimulation unverändert.
+- Permanente Performance-Aufzeichnung unverändert.
+- Kotlin-Kompilierung erfolgreich.
+- Sieben neue Regressionstests bestanden.
+- Praktische Abnahme im Fahrbetrieb steht noch aus.
+
 ## [0.6.12] – 2026-12-17
 
 ### Hinzugefügt

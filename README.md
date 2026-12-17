@@ -2,7 +2,7 @@
 
 Lokales Android-Dashboard und Navigationssystem für Tesla-Fahrzeuge.
 
-**Aktuelle Version: 0.6.12**
+**Aktuelle Version: 0.6.13**
 
 ## Projektbeschreibung
 
@@ -196,6 +196,37 @@ Fahrzeug-Overlay deaktiviert.
 
 Die praktische Verifizierung im realen Fahrbetrieb
 steht noch aus.
+
+### Synchronisierte Kartenausrichtung ab v0.6.13
+
+- Karten-Padding direkt in der Kameraposition
+- Fahrzeugpfeil anhand der MapLibre-Projektion ausgerichtet
+- Synchronisierte Kamera- und Fahrzeugrotation
+- Erzwungene Zentrierung bei Aktivierung der Fahrzeugverfolgung
+
+### Kontinuierliche Positionsberechnung ab v0.6.13
+
+Die visuelle Kameraposition wird zwischen realen
+GPS-Positionsmeldungen zeitbasiert fortgeschrieben.
+
+- Nutzung der tatsächlichen Tesla-Geschwindigkeit
+- Smartphone-GPS-Geschwindigkeit als Fallback
+- Fortschreibung anhand der Fahrtrichtung
+- Vorhersage auf maximal 2,5 Sekunden begrenzt
+- Maximale Vorhersagedistanz von 100 Metern
+- Neuausrichtung bei geänderten GPS-Koordinaten
+- Rücksetzung bei GPS-Quellenwechsel
+- Beibehaltung der bisherigen Positionsglättung
+
+Die Positionsvorhersage dient ausschließlich der
+visuellen Kartendarstellung. Routing und Navigation
+verwenden weiterhin die realen Positionsmeldungen.
+
+Die permanente CSV-Performance-Aufzeichnung bleibt
+unverändert verfügbar.
+
+Die praktische Verifizierung im Fahrbetrieb steht
+noch aus.
 
 ## Online- und Offline-Karten
 
@@ -444,6 +475,10 @@ eine vorhandene Installation, ohne deren App-Daten
 automatisch zu löschen.
 
 ## Versionen
+
+- **0.6.13** – Synchronisierte Karten- und Fahrzeugausrichtung,
+  kontinuierliche visuelle Positionsberechnung zwischen
+  GPS-Meldungen
 
 - **0.6.12** – Permanente Navigations-Performance-
   Aufzeichnung mit CSV-Export im Service-Menü
